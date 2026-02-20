@@ -249,36 +249,66 @@
                             <div class="value" id="val-prod">452,109</div>
                             <span class="trend trend-up">↑ 12.4%</span>
                         </div>
-                        <div>
-                            <div class="label">עתודות מטבע (KSZ)</div>
-                            <div class="value" id="val-balance">0</div>
-                        </div>
-                        <div>
-                            <div class="label">אזרחים מחוברים</div>
-                            <div class="value">2,842</div>
-                        </div>
-                    </div>
-                    <div style="margin-top: 30px; height: 150px; background: rgba(255,255,255,0.02); border-radius: 15px; display: flex; align-items: flex-end; gap: 10px; padding: 15px;">
-                        <!-- Simulated Chart -->
-                        <div style="flex:1; height:40%; background: var(--accent-cyan); border-radius: 4px; opacity:0.3;"></div>
-                        <div style="flex:1; height:60%; background: var(--accent-cyan); border-radius: 4px; opacity:0.5;"></div>
-                        <div style="flex:1; height:50%; background: var(--accent-cyan); border-radius: 4px; opacity:0.4;"></div>
-                        <div style="flex:1; height:80%; background: var(--accent-cyan); border-radius: 4px; opacity:0.7;"></div>
-                        <div style="flex:1; height:95%; background: var(--accent-cyan); border-radius: 4px; box-shadow: var(--glow);"></div>
-                    </div>
-                </div>
+// --- 2. FIREBASE INTEGRATION ---
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
 
-                <div class="card span-4">
-                    <h3>משימות לאומיות</h3>
-                    <ul style="list-style: none; margin-top: 20px;">
-                        <li style="padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
-                            <span>כיבוש שוק השווארמה</span>
-                            <span style="color: var(--accent-cyan);">85%</span>
-                        </li>
-                        <li style="padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
-                            <span>שדרוג שרת המבוגרים</span>
-                            <span style="color: var(--accent-amber);">מתבצע</span>
-                        </li>
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        function listenToChat() {
+            db.collection("messages")
+              .orderBy("timestamp", "asc")
+              .limitToLast(50)
+              .onSnapshot((snapshot) => {
+                  state.messages = [];
+                  snapshot.forEach((doc) => {
+                      state.messages.push(doc.data());
+                  });
+                  renderChat();
+              });
+        }
+
+        function syncState() {
+            // מסונכרן אוטומטית דרך Firebase
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({balance: state.balance, productionRate: state.productionRate}));
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            listenToChat();
+            if(saved) {
+                const parsed = JSON.parse(saved);
+                state.balance = parsed.balance || 0;
+                state.productionRate = parsed.productionRate || 0;
+            }
+            updateUI();
+        }
+            async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if(!text) return;
+
+            const msg = {
+                user: state.user,
+                text: text,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                time: new Date().toLocaleTimeString('he-IL', {hour: '2-digit', minute:'2-digit'})
+            };
+
+            try {
+                await db.collection("messages").add(msg);
+                input.value = "";
+            } catch (e) {
+                toast("שגיאה בשליחה", "error");
+            }
+        }
                         <li style="padding: 12px 0; display: flex; justify-content: space-between;">
                             <span>איסוף מחברות סגורות</span>
                             <span style="color: #10b981;">הושלם</span>
